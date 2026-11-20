@@ -1,5 +1,6 @@
 import librosa
 import numpy as np
+import os
 
 # 1. Load the audio and creates an array of amplitudes
 # sr - sample rate je vzorkovaci frekvence za sekundu
@@ -10,7 +11,7 @@ y, sr = librosa.load(music_name, sr=22050)
 # frame_length: number of samples per calculation window (e.g., 2048 samples ~ 92ms)
 # hop_length: step size between windows (e.g., 512 samples ~ 23ms updates)
 # if the pumps of the fountain are not keeping up, INCREASE THE hop_length !!!!!!
-rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=512)[0]  # [0] flattens the base 2D array
+rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=3750)[0]  # [0] flattens the base 2D array, hop = 512
 
 # 3. Normalize RMS values to a 0.0 - 1.0 range
 # Preventing divide-by-zero if the audio is completely silent
@@ -36,4 +37,4 @@ pwm_values = np.round(pwm_values).astype(int)
 # Inspect a small sample of the output values
 print(f"Total PWM control frames generated: {len(pwm_values)}")
 print(f"First 10 PWM values: {pwm_values[:10]}")
-np.savetxt(f"{music_name.split(".")[0]}.txt", pwm_values, fmt="%.0f")
+np.savetxt(f"{os.path.splitext(music_name)[0]}.txt", pwm_values, fmt="%.0f")
