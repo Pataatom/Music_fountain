@@ -9,14 +9,18 @@ from pymodbus.client import ModbusTcpClient
 # MUSIC_FILE = "Digitalism - Pogo [cZvt23iBVVo].mp3"
 # MUSIC_FILE = "White Flag [M_G7-eYnqmc].mp3"
 # MUSIC_FILE = "medusa [bQ_5wH5mO_E].mp3"
-# MUSIC_FILE = "Billie Jean [Kr4EQDVETuA].mp3"
-MUSIC_FILE = "Ludovico Einaudi - Wind Song (Official Live Performance Video) [0RV_hthKxEE].mp3"
-PLC_IP = ""
+MUSIC_FILE = "Billie Jean [Kr4EQDVETuA].mp3"
+# MUSIC_FILE = "Ludovico Einaudi - Wind Song (Official Live Performance Video) [0RV_hthKxEE].mp3"
+# MUSIC_FILE = "The White Stripes - Seven Nation Army (Official Music Video) [0J2QdDbelmY].mp3"
+# MUSIC_FILE = "Stoner Rock Drum Loop - 60 bpm [kfj4H-C3hLg].mp3"
+
+PLC_IP = "192.168.1.16"
 PLC_PORT = 502
 START_REGISTER = 21
 
 SAMPLE_RATE = 22050
-HOP_LENGTH = 3750                  # 3750 / 22050 = 0.17 seconds per update
+DELAY = 0.17
+HOP_LENGTH = round(SAMPLE_RATE*DELAY)           # 3750 / 22050 = 0.17 seconds per update
 UPDATE_DELAY = HOP_LENGTH / SAMPLE_RATE
 
 MIN_POWER = 6                      # Minimum pump power so nozzles stay primed
@@ -70,7 +74,6 @@ screen = pygame.display.set_mode((600, 400))
 pygame.display.set_caption("Fountain Synthesizer")
 font = pygame.font.SysFont("Arial", 16, bold=True)
 labels = [" BASS", "  MIDS", " HIGHS", "  MIDS", " BASS"]
-
 pygame.mixer.music.load(MUSIC_FILE)
 pygame.mixer.music.play()
 
