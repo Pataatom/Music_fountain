@@ -14,12 +14,14 @@ MUSIC_FILE = "Billie Jean [Kr4EQDVETuA].mp3"
 # MUSIC_FILE = "The White Stripes - Seven Nation Army (Official Music Video) [0J2QdDbelmY].mp3"
 # MUSIC_FILE = "Stoner Rock Drum Loop - 60 bpm [kfj4H-C3hLg].mp3"
 
-PLC_IP = "192.168.1.16"
+PLC_IP = "10.53.24.50"
 PLC_PORT = 502
 START_REGISTER = 21
 
 SAMPLE_RATE = 22050
 DELAY = 0.17
+FOUNTAIN_ADVANCE_TIME = 0.3
+POWER_AMPLIFICATION = 1.4
 HOP_LENGTH = round(SAMPLE_RATE*DELAY)           # 3750 / 22050 = 0.17 seconds per update
 UPDATE_DELAY = HOP_LENGTH / SAMPLE_RATE
 
@@ -56,7 +58,7 @@ def convert_to_plc(energy_list):
         if level < NOISE_GATE:
             plc_numbers.append(MIN_POWER)
         else:
-            power = MIN_POWER + level * (MAX_POWER - MIN_POWER)
+            power = MIN_POWER + level * (MAX_POWER - MIN_POWER) * POWER_AMPLIFICATION
             plc_numbers.append(round(power))
 
     return plc_numbers
@@ -84,7 +86,7 @@ try:
     for i in range(len(nozzle_bass)):
         # Wait until the exact moment this step should happen
         target_time = start_time + (i * UPDATE_DELAY)
-        wait_time = target_time - time.perf_counter()
+        wait_time = target_time - time.perf_counter() - FOUNTAIN_ADVANCE_TIME
         if wait_time > 0:
             time.sleep(wait_time)
 
