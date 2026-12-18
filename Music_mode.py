@@ -5,14 +5,8 @@ import pygame
 from pymodbus.client import ModbusTcpClient
 
 # --- 1. SETTINGS ---
-# MUSIC_FILE = "THE HELLP - TU TU NEUROTIC [0FL1dPgUCgw].mp3"
-# MUSIC_FILE = "Digitalism - Pogo [cZvt23iBVVo].mp3"
-# MUSIC_FILE = "White Flag [M_G7-eYnqmc].mp3"
-# MUSIC_FILE = "medusa [bQ_5wH5mO_E].mp3"
+
 MUSIC_FILE = "Billie Jean [Kr4EQDVETuA].mp3"
-# MUSIC_FILE = "Ludovico Einaudi - Wind Song (Official Live Performance Video) [0RV_hthKxEE].mp3"
-# MUSIC_FILE = "The White Stripes - Seven Nation Army (Official Music Video) [0J2QdDbelmY].mp3"
-# MUSIC_FILE = "Stoner Rock Drum Loop - 60 bpm [kfj4H-C3hLg].mp3"
 
 PLC_IP = "10.53.24.50"
 PLC_PORT = 502

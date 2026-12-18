@@ -9,7 +9,7 @@ import pygame
 from pymodbus.client import ModbusTcpClient
 
 # --- SETTINGS ---
-DEFAULT_MUSIC_FILE = "Billie Jean [Kr4EQDVETuA].mp3"
+DEFAULT_MUSIC_FILE = "Žádná"
 PLC_IP = "10.53.24.50"
 PLC_PORT = 502
 START_REGISTER = 21

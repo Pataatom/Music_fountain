@@ -9,20 +9,22 @@ PLC_IP = "10.53.24.50"
 PLC_PORT = 502
 START_REGISTER = 21
 
-SAMPLE_RATE = 22050
 UPDATE_DELAY = 0.1
-CHUNK_SIZE = int(SAMPLE_RATE * UPDATE_DELAY)
-
 MIN_POWER = 6
 MAX_POWER = 20
 
+# Sdílený stav mezi hlavním vláknem (GUI) a vláknem pro zvuk/PLC
 running = False
+worker_thread = None
 current_power = 0
+current_sensitivity = 0.25
+current_noise_gate = 0.05
+status_text = "Připraveno"
 
 
 def voice_to_plc(audio_chunk, sensitivity, noise_gate):
-    rms = np.sqrt(np.mean(audio_chunk ** 2))
-    level = min(rms / sensitivity, 1.0) ** 0.8
+    rms = float(np.sqrt(np.mean(np.square(audio_chunk))))
+    level = min(rms / max(sensitivity, 0.01), 1.0) ** 0.8
 
     if level < noise_gate:
         return MIN_POWER
@@ -31,51 +33,99 @@ def voice_to_plc(audio_chunk, sensitivity, noise_gate):
     return round(power)
 
 
-def audio_loop():
-    global running, current_power
+def audio_loop(plc_ip):
+    global running, current_power, status_text
 
-    plc = ModbusTcpClient(ip_entry.get().strip(), port=PLC_PORT)
-    is_connected = plc.connect()
-    status_var.set("Připojeno k PLC" if is_connected else "PLC nenalezeno (Pouze simulátor)")
-
-    mic_stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, blocksize=CHUNK_SIZE)
-    mic_stream.start()
-
+    plc = ModbusTcpClient(plc_ip, port=PLC_PORT, timeout=2)
+    is_connected = False
     try:
+        is_connected = plc.connect()
+    except Exception:
+        is_connected = False
+
+    status_text = "Připojeno k PLC" if is_connected else "PLC nenalezeno (Pouze simulátor)"
+
+    mic_stream = None
+    try:
+        device_info = sd.query_devices(kind="input")
+        sample_rate = int(device_info["default_samplerate"])
+        chunk_size = int(sample_rate * UPDATE_DELAY)
+
+        mic_stream = sd.InputStream(
+            samplerate=sample_rate,
+            channels=1,
+            dtype="float32",
+            blocksize=chunk_size,
+        )
+        mic_stream.start()
+
         while running:
-            audio_chunk, _ = mic_stream.read(CHUNK_SIZE)
-            power = voice_to_plc(audio_chunk, sens_scale.get(), gate_scale.get())
+            audio_chunk, _ = mic_stream.read(chunk_size)
+            power = voice_to_plc(audio_chunk, current_sensitivity, current_noise_gate)
             current_power = power
 
             if is_connected:
-                plc.write_registers(START_REGISTER, [power, power, power])
+                try:
+                    plc.write_registers(START_REGISTER, [power, power, power])
+                except Exception:
+                    is_connected = False
+                    status_text = "Spojení s PLC ztraceno (Pouze simulátor)"
+
+    except Exception as e:
+        status_text = f"Chyba zvuku: {e}"
     finally:
-        mic_stream.stop()
-        mic_stream.close()
+        if mic_stream is not None:
+            try:
+                mic_stream.stop()
+                mic_stream.close()
+            except Exception:
+                pass
         if is_connected:
-            plc.write_registers(START_REGISTER, [0, 0, 0])
-            plc.close()
+            try:
+                plc.write_registers(START_REGISTER, [0, 0, 0])
+                plc.close()
+            except Exception:
+                pass
         current_power = 0
+        running = False
 
 
 def start():
-    global running
+    global running, worker_thread, status_text
     if not running:
         running = True
+        status_text = "Připojování..."
         start_btn.config(state="disabled")
         stop_btn.config(state="normal")
-        threading.Thread(target=audio_loop, daemon=True).start()
+        ip_entry.config(state="disabled")
+
+        plc_ip = ip_entry.get().strip()
+        worker_thread = threading.Thread(target=audio_loop, args=(plc_ip,), daemon=True)
+        worker_thread.start()
 
 
 def stop():
-    global running
+    global running, status_text
     running = False
     start_btn.config(state="normal")
     stop_btn.config(state="disabled")
-    status_var.set("Zastaveno")
+    ip_entry.config(state="normal")
+    status_text = "Zastaveno"
 
 
-def update_canvas():
+def update_ui():
+    global current_sensitivity, current_noise_gate
+
+    # Čtení a zápis prvků Tkinteru probíhá výhradně v hlavním vlákně
+    current_sensitivity = sens_scale.get()
+    current_noise_gate = gate_scale.get()
+    status_var.set(status_text)
+
+    if not running and str(start_btn["state"]) == "disabled":
+        start_btn.config(state="normal")
+        stop_btn.config(state="disabled")
+        ip_entry.config(state="normal")
+
     canvas.delete("all")
     labels = ["OKRUH 3", "OKRUH 2", "OKRUH 1", "OKRUH 2", "OKRUH 3"]
 
@@ -88,11 +138,14 @@ def update_canvas():
         canvas.create_text(x + 25, y - 10, text=str(current_power))
         canvas.create_text(x + 25, 235, text=name)
 
-    root.after(50, update_canvas)
+    root.after(50, update_ui)
 
 
 def on_close():
-    stop()
+    global running
+    running = False
+    if worker_thread is not None and worker_thread.is_alive():
+        worker_thread.join(timeout=1.0)
     root.destroy()
 
 
@@ -134,5 +187,5 @@ gate_scale.set(0.05)
 gate_scale.pack(padx=10, pady=(0, 10))
 
 root.protocol("WM_DELETE_WINDOW", on_close)
-update_canvas()
+update_ui()
 root.mainloop()
